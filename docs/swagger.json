@@ -1,0 +1,365 @@
+{
+    "swagger": "2.0",
+    "info": {
+        "description": "Strategy (picking \u0026 shipping) dan Observer (low stock, expiry, metrics) untuk manajemen gudang.",
+        "title": "Warehouse Management System API",
+        "contact": {},
+        "version": "1.0"
+    },
+    "basePath": "/api/v1",
+    "paths": {
+        "/metrics": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "warehouse"
+                ],
+                "summary": "Snapshot dashboard \u0026 alert",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/warehouse.MetricsSnapshot"
+                        }
+                    }
+                }
+            }
+        },
+        "/min-stock": {
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "warehouse"
+                ],
+                "summary": "Atur ambang minimum stok per SKU",
+                "parameters": [
+                    {
+                        "description": "Ambang minimum",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.MinStockRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/scan-expiring": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "warehouse"
+                ],
+                "summary": "Scan batch hampir kadaluarsa",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 7,
+                        "description": "Jendela hari ke depan",
+                        "name": "days",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.ScanExpiringResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/stock-in": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "warehouse"
+                ],
+                "summary": "Tambah stok (batch baru)",
+                "parameters": [
+                    {
+                        "description": "Batch masuk",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.StockInRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.StockInResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/stock-out": {
+            "post": {
+                "description": "Memilih batch memakai strategi fifo/fefo/lifo dan menghitung ongkir regular/express/cargo",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "warehouse"
+                ],
+                "summary": "Keluarkan stok + hitung ongkir",
+                "parameters": [
+                    {
+                        "description": "Permintaan keluar barang",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/warehouse.StockOutParams"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/warehouse.StockOutResult"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/httpapi.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "httpapi.ErrorResponse": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string",
+                    "example": "insufficient usable stock"
+                }
+            }
+        },
+        "httpapi.MinStockRequest": {
+            "type": "object",
+            "properties": {
+                "min_stock": {
+                    "type": "integer",
+                    "example": 10
+                },
+                "sku": {
+                    "type": "string",
+                    "example": "SKU-001"
+                }
+            }
+        },
+        "httpapi.ScanExpiringResponse": {
+            "type": "object",
+            "properties": {
+                "found": {
+                    "type": "integer",
+                    "example": 2
+                }
+            }
+        },
+        "httpapi.StockInRequest": {
+            "type": "object",
+            "properties": {
+                "batch_id": {
+                    "type": "string",
+                    "example": "BATCH-001"
+                },
+                "expired_at": {
+                    "type": "string",
+                    "example": "2026-12-31T00:00:00Z"
+                },
+                "quantity": {
+                    "type": "integer",
+                    "example": 100
+                },
+                "sku": {
+                    "type": "string",
+                    "example": "SKU-001"
+                }
+            }
+        },
+        "httpapi.StockInResponse": {
+            "type": "object",
+            "properties": {
+                "remaining": {
+                    "type": "integer",
+                    "example": 100
+                },
+                "sku": {
+                    "type": "string",
+                    "example": "SKU-001"
+                }
+            }
+        },
+        "warehouse.MetricsSnapshot": {
+            "type": "object",
+            "properties": {
+                "expiry_warnings": {
+                    "type": "integer"
+                },
+                "low_stock_events": {
+                    "type": "integer"
+                },
+                "stock_per_sku": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "total_in": {
+                    "type": "integer"
+                },
+                "total_out": {
+                    "type": "integer"
+                },
+                "total_shipping_cost": {
+                    "type": "number"
+                }
+            }
+        },
+        "warehouse.PickedBatch": {
+            "type": "object",
+            "properties": {
+                "batch_id": {
+                    "type": "string"
+                },
+                "qty": {
+                    "type": "integer"
+                }
+            }
+        },
+        "warehouse.StockOutParams": {
+            "type": "object",
+            "properties": {
+                "distance_km": {
+                    "type": "integer"
+                },
+                "picking": {
+                    "description": "fifo | fefo | lifo, empty = default strategy",
+                    "type": "string"
+                },
+                "quantity": {
+                    "type": "integer"
+                },
+                "shipping": {
+                    "description": "regular | express | cargo, empty = default strategy",
+                    "type": "string"
+                },
+                "sku": {
+                    "type": "string"
+                },
+                "weight_kg": {
+                    "type": "number"
+                }
+            }
+        },
+        "warehouse.StockOutResult": {
+            "type": "object",
+            "properties": {
+                "picked_from": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/warehouse.PickedBatch"
+                    }
+                },
+                "picked_qty": {
+                    "type": "integer"
+                },
+                "picking_strategy": {
+                    "type": "string"
+                },
+                "shipping_cost": {
+                    "type": "number"
+                },
+                "shipping_strategy": {
+                    "type": "string"
+                },
+                "sku": {
+                    "type": "string"
+                }
+            }
+        }
+    }
+}

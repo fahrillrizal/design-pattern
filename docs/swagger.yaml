@@ -1,0 +1,242 @@
+basePath: /api/v1
+definitions:
+  httpapi.ErrorResponse:
+    properties:
+      error:
+        example: insufficient usable stock
+        type: string
+    type: object
+  httpapi.MinStockRequest:
+    properties:
+      min_stock:
+        example: 10
+        type: integer
+      sku:
+        example: SKU-001
+        type: string
+    type: object
+  httpapi.ScanExpiringResponse:
+    properties:
+      found:
+        example: 2
+        type: integer
+    type: object
+  httpapi.StockInRequest:
+    properties:
+      batch_id:
+        example: BATCH-001
+        type: string
+      expired_at:
+        example: "2026-12-31T00:00:00Z"
+        type: string
+      quantity:
+        example: 100
+        type: integer
+      sku:
+        example: SKU-001
+        type: string
+    type: object
+  httpapi.StockInResponse:
+    properties:
+      remaining:
+        example: 100
+        type: integer
+      sku:
+        example: SKU-001
+        type: string
+    type: object
+  warehouse.MetricsSnapshot:
+    properties:
+      expiry_warnings:
+        type: integer
+      low_stock_events:
+        type: integer
+      stock_per_sku:
+        additionalProperties:
+          type: integer
+        type: object
+      total_in:
+        type: integer
+      total_out:
+        type: integer
+      total_shipping_cost:
+        type: number
+    type: object
+  warehouse.PickedBatch:
+    properties:
+      batch_id:
+        type: string
+      qty:
+        type: integer
+    type: object
+  warehouse.StockOutParams:
+    properties:
+      distance_km:
+        type: integer
+      picking:
+        description: fifo | fefo | lifo, empty = default strategy
+        type: string
+      quantity:
+        type: integer
+      shipping:
+        description: regular | express | cargo, empty = default strategy
+        type: string
+      sku:
+        type: string
+      weight_kg:
+        type: number
+    type: object
+  warehouse.StockOutResult:
+    properties:
+      picked_from:
+        items:
+          $ref: '#/definitions/warehouse.PickedBatch'
+        type: array
+      picked_qty:
+        type: integer
+      picking_strategy:
+        type: string
+      shipping_cost:
+        type: number
+      shipping_strategy:
+        type: string
+      sku:
+        type: string
+    type: object
+info:
+  contact: {}
+  description: Strategy (picking & shipping) dan Observer (low stock, expiry, metrics)
+    untuk manajemen gudang.
+  title: Warehouse Management System API
+  version: "1.0"
+paths:
+  /metrics:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/warehouse.MetricsSnapshot'
+      summary: Snapshot dashboard & alert
+      tags:
+      - warehouse
+  /min-stock:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Ambang minimum
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/httpapi.MinStockRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.ErrorResponse'
+      summary: Atur ambang minimum stok per SKU
+      tags:
+      - warehouse
+  /scan-expiring:
+    post:
+      parameters:
+      - default: 7
+        description: Jendela hari ke depan
+        in: query
+        name: days
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/httpapi.ScanExpiringResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.ErrorResponse'
+      summary: Scan batch hampir kadaluarsa
+      tags:
+      - warehouse
+  /stock-in:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Batch masuk
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/httpapi.StockInRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/httpapi.StockInResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.ErrorResponse'
+      summary: Tambah stok (batch baru)
+      tags:
+      - warehouse
+  /stock-out:
+    post:
+      consumes:
+      - application/json
+      description: Memilih batch memakai strategi fifo/fefo/lifo dan menghitung ongkir
+        regular/express/cargo
+      parameters:
+      - description: Permintaan keluar barang
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/warehouse.StockOutParams'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/warehouse.StockOutResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpapi.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpapi.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpapi.ErrorResponse'
+      summary: Keluarkan stok + hitung ongkir
+      tags:
+      - warehouse
+swagger: "2.0"
